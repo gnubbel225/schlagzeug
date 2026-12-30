@@ -1,5 +1,5 @@
 // Speichert die App fuer die Nutzung ohne Internet.
-const CACHE = 'schlagzeug-v4';
+const CACHE = 'schlagzeug-v5';
 const FILES = ['./', 'index.html', 'drums.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

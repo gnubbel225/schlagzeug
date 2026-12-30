@@ -498,8 +498,12 @@ const mposAt=t=>anc.p+(t-anc.t)*mr,mtime=p=>anc.t+(p-anc.p)/mr,barAt=p=>Math.max
 const barStart=i=>M.bars[i]?M.bars[i].t:M.end;
 const loopR=()=>{if(!$('mloop').checked||!M)return null;const n=M.bars.length,c=x=>Math.min(n,Math.max(1,Math.round(+x)||1)),a=c($('ma').value),b=Math.max(a,c($('mb').value));return{a:M.bars[a-1].t,b:barStart(b)}};
 const mvis=()=>{const p=mposAt(vnow()),l=wrap&&loopR();return l&&p<l.a?p+l.b-l.a:p};
-function note(e,t){const f=440*2**((e.n-69)/12),d=Math.max(.06,Math.min(e.d/mr,8)),bass=e.p>=32&&e.p<40,o=ctx.createOscillator(),g=ctx.createGain(),v=e.v/127*(bass?.2:.09);
- o.type=bass||e.p<24?'triangle':e.p>=40&&e.p<56||e.p>=88?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.linearRampToValueAtTime(v*.5,t+d);g.gain.linearRampToValueAtTime(0,t+d+.06);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.08)}
+// Begleittöne: Doppelte nur einmal; auf langsamen Geräten höchstens 8 zugleich, sonst stockt der Ton
+let voices=[];
+function note(e,t){voices=voices.filter(x=>x.out==out&&x.e>t);if(voices.some(x=>x.n==e.n&&Math.abs(x.t-t)<.02))return;
+ if((OLD||slow)&&voices.length>7){const x=voices.shift();try{x.g.gain.cancelScheduledValues(t);x.g.gain.setTargetAtTime(0,t,.015);x.o.stop(t+.08)}catch(_){}}
+ const f=440*2**((e.n-69)/12),d=Math.max(.06,Math.min(e.d/mr,8)),bass=e.p>=32&&e.p<40,o=ctx.createOscillator(),g=ctx.createGain(),v=e.v/127*(bass?.2:.09);
+ o.type=bass||e.p<24?'triangle':e.p>=40&&e.p<56||e.p>=88?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.linearRampToValueAtTime(v*.5,t+d);g.gain.linearRampToValueAtTime(0,t+d+.06);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.08);voices.push({n:e.n,t,e:t+d+.08,o,g,out})}
 function mtick(){const now=ctx.currentTime,ahead=now+AHEAD();
  for(;;){const l=loopR(),e=M.ev[mi];
   if(l&&(!e||e.t>=l.b-1e-4)){if(mtime(l.b)>ahead)break;anc={t:mtime(l.b),p:l.a};wrap=true;mi=find(M.ev,l.a-1e-4);cin.at=0;if(l.b-l.a<.05)break;continue}
