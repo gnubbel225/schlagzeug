@@ -1,5 +1,5 @@
 // Speichert die App fuer die Nutzung ohne Internet.
-const CACHE = 'schlagzeug-v1';
+const CACHE = 'schlagzeug-v2';
 const FILES = ['./', 'index.html', 'drums.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ async function answer(request, event) {
     if (!url.search && r.ok) await cache.put(request, r.clone());
     return r;
   });
-  event.waitUntil(net.catch(() => {}));
+  try { event.waitUntil(net.catch(() => {})); } catch {} // aeltere Safari-Versionen erlauben das hier nicht
   const late = new Promise(done => setTimeout(done, 3000));
   try {
     return (await Promise.race([net, late.then(() => saved)])) || await net;

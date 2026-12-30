@@ -28,8 +28,9 @@ a{color:var(--brass)}
 .soft{color:var(--soft)}
 #top{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 #kit{display:block;width:100%;height:auto;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#road{display:block;width:100%;aspect-ratio:900/560;border-radius:12px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#road{display:block;width:100%;height:auto;border-radius:12px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button{touch-action:manipulation;-webkit-user-select:none;user-select:none}html{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+.nogap .row,.nogap #tempo,.nogap #kask{margin:-5px}.nogap .row>*,.nogap #tempo>*,.nogap #kask>*{margin:5px}.nogap .row>label>*,.nogap header>*,.nogap #songs button>*{margin:4px}.nogap #mids li>*{margin-right:8px}
 #kit .pad{cursor:pointer}#kit text{font:600 21px Barlow,sans-serif;fill:#141416;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-opacity:.55;stroke-width:4px}#kit .w{fill:#fff;stroke:#000;stroke-opacity:.8}
 #kit .glow,#kit .ring{pointer-events:none}
 #kit .ring{fill:none;stroke-width:6;transform-box:fill-box;transform-origin:center}
@@ -139,11 +140,22 @@ ol{padding-left:22px;max-width:70ch}li{margin-bottom:6px}code{background:var(--d
 <form class="row" id="save" style="margin-top:10px"><input type="text" id="nm2" maxlength="40" placeholder="Name für deinen Groove" aria-label="Name für deinen Groove" style="flex:0 1 260px"><button>Speichern</button><button type="button" id="del" hidden>Eigenen Groove löschen</button></form></section>
 </main>
 <script>
+// Bewusst altes JavaScript: meldet, wenn der Browser die App nicht starten kann
+window.onerror=function(m,u,l){if(window.appOK)return;var d=document.createElement('p');d.style.cssText='position:fixed;left:0;right:0;bottom:0;margin:0;padding:16px;max-width:none;background:#ff7a1f;color:#000;z-index:9';d.textContent='Die App konnte nicht starten. Bitte diesen Text weitergeben: '+m+' (Zeile '+l+')';document.body.appendChild(d)};
+</script>
+<script>
 {
 const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
-const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('drum.'+k))??d}catch{return d}};
+const or=(v,d)=>v===null||v===undefined?d:v;
+const load=(k,d)=>{try{return or(JSON.parse(localStorage.getItem('drum.'+k)),d)}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('drum.'+k,JSON.stringify(v))}catch{}};
 const drop=k=>{try{localStorage.removeItem('drum.'+k)}catch{}};
+// Ältere iPads kennen keine Pointer-Ereignisse
+const tapOn=(el,f)=>{if(window.PointerEvent)return el.addEventListener('pointerdown',f);let t=-1e4;
+ el.addEventListener('touchstart',e=>{t=Date.now();for(const x of e.changedTouches)f(x)});el.addEventListener('mousedown',e=>{if(Date.now()-t>900)f(e)})};
+const OLD=!window.PointerEvent;
+if(!('at'in[]))document.documentElement.classList.add('nogap'); // ungefähr gleich alt: flex-gap fehlt
+const readFile=f=>new Promise((ok,no)=>{const x=new FileReader();x.onload=()=>ok(x.result);x.onerror=()=>no(Error('Die Datei konnte nicht gelesen werden.'));x.readAsArrayBuffer(f)});
 const msg=t=>{$('msg').textContent=$('kmsg').textContent=t};
 let shownCount=null;const count=c=>{if(c===shownCount)return;shownCount=c;$('count').textContent=c;[...$('kcount').children].forEach((e,i)=>e.classList.toggle('on',i+1==c))};
 
@@ -207,12 +219,12 @@ return `<g class="pad" data-k="${k}" role="button" tabindex="0" aria-label="${n}
 `<g pointer-events="none">${ln('M470 540V452',8)}<circle cx="470" cy="446" r="15" fill="#f1ede6" stroke="#333" stroke-width="3"/><path d="M448 556l6-62h32l6 62z" fill="url(#ch)" stroke="#17171a" stroke-width="3"/>${[506,518,530,542].map(y=>`<path d="M455 ${y}h30" stroke="#33333a" stroke-width="3"/>`).join('')}</g>`}
 const pads={};for(const[k]of PADS){const g=document.querySelector(`[data-k=${k}]`);pads[k]={glow:g.querySelector('.glow'),ring:document.querySelector(`[data-r=${k}]`),txt:g.querySelector('text'),at:-9,o:0,w:0}
 const hit=pads[k].hit=()=>{pads[k].at=performance.now()/1e3;audio().then(()=>sound(k,ctx.currentTime,1))};
-g.addEventListener('pointerdown',hit);g.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();hit()}})}
+tapOn(g,hit);g.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();hit()}})}
 
 /* ---------- Klang: echte Aufnahmen aus drums.js, synthetische Klänge als Ersatz ---------- */
 let ctx=null,noise,out,comp;
-const flush=()=>{if(ctx){out?.disconnect();out=ctx.createGain();out.connect(comp)}}; // beendet alle geplanten Klänge
-async function audio(){session();if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();comp=ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.12;comp.connect(ctx.destination);flush();
+const flush=()=>{if(ctx){if(out)out.disconnect();out=ctx.createGain();out.connect(comp)}}; // beendet alle geplanten Klänge
+async function audio(){session();unmute();if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();comp=ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.12;comp.connect(ctx.destination);flush();
 noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
 if(ctx.state!='running')await ctx.resume()}
 const env=(t,v,d)=>{const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);g.connect(out);return g};
@@ -220,16 +232,16 @@ const tone=(t,a,b,v,d,type='sine')=>{const o=ctx.createOscillator();o.type=type;
 const hiss=(t,f,v,d,type='highpass')=>{const s=ctx.createBufferSource(),q=ctx.createBiquadFilter();s.buffer=noise;q.type=type;q.frequency.value=f;s.connect(q);q.connect(env(t,v,d));s.start(t,Math.random()*.3);s.stop(t+d)};
 const VOICE={kk:(t,v)=>{tone(t,150,46,v,.32);hiss(t,2500,v*.12,.02)},sn:(t,v)=>{tone(t,220,160,v*.4,.13,'triangle');hiss(t,1500,v*.55,.18)},hh:(t,v)=>hiss(t,8000,v*.3,.05),oh:(t,v)=>hiss(t,7000,v*.32,.38),t1:(t,v)=>tone(t,230,140,v*.8,.32),t2:(t,v)=>tone(t,180,105,v*.8,.38),ft:(t,v)=>tone(t,125,70,v*.9,.5),cr:(t,v)=>{hiss(t,4500,v*.4,1.4);hiss(t,900,v*.08,.3,'bandpass')},rd:(t,v)=>{hiss(t,7500,v*.18,.55);tone(t,3100,3000,v*.05,.35,'square')}};
 // Im Spotify-Modus bleibt die App stumm (Spotify-Richtlinie: kein Mischen mit anderem Audio).
-const sound=(k,t,v)=>{if(mode=='spot'||!ctx)return;t=Math.max(t,ctx.currentTime);if(SMP)hitSample(k,t,v);else VOICE[k]?.(t,v)};
+const sound=(k,t,v)=>{if(mode=='spot'||!ctx)return;t=Math.max(t,ctx.currentTime);if(SMP)hitSample(k,t,v);else if(VOICE[k])VOICE[k](t,v)};
 let SMP=null,ringing=null;const turn={};
 // Lautstärke-Verhältnis der Instrumente; Tom 2 ist Tom 1, tiefer gestimmt
 const MIX={kk:.85,sn:1.1,xs:.7,hh:.6,hp:.5,oh:.55,t1:.8,t2:.8,ft:.8,cr:.6,rd:.65};
-function hitSample(k,t,v){v=Math.min(1,v*(.94+Math.random()*.1));const L=SMP[k=='t2'?'t1':k],l=L[Math.min(L.length-1,Math.floor(v*1.2*L.length))],i=turn[k]=((turn[k]??-1)+1)%l.length;
+function hitSample(k,t,v){v=Math.min(1,v*(.94+Math.random()*.1));const L=SMP[k=='t2'?'t1':k],l=L[Math.min(L.length-1,Math.floor(v*1.2*L.length))],i=turn[k]=(or(turn[k],-1)+1)%l.length;
  const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=l[i].b;s.playbackRate.value=(k=='t2'?.82:1)*(.99+Math.random()*.02);g.gain.value=MIX[k]*v**1.4;s.connect(g);g.connect(out);s.start(t,l[i].o);
  if(k=='hh'||k=='hp'||k=='oh'){if(ringing&&ringing.t<t){ringing.g.gain.setTargetAtTime(0,t,.02)}ringing=k=='oh'?{g,t}:null}} // geschlossene Hi-Hat dämpft die offene
 const onset=b=>{const d=b.getChannelData(0),e=b.numberOfChannels>1?b.getChannelData(1):d;let m=0;for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]),Math.abs(e[i]));let i=0;while(i<d.length&&Math.abs(d[i])<m*.04&&Math.abs(e[i])<m*.04)i++;return Math.max(0,i/b.sampleRate-.001)};
 async function decode(){const dc=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,44100),res={};
- await Promise.all(Object.entries(DRUMS).flatMap(([k,L])=>{res[k]=L.map(()=>[]);return L.flatMap((l,i)=>l.map(async(x,j)=>{const b=await dc.decodeAudioData(Uint8Array.from(atob(x),c=>c.charCodeAt()).buffer);res[k][i][j]={b,o:onset(b)}}))}));
+ await Promise.all(Object.entries(DRUMS).flatMap(([k,L])=>{res[k]=L.map(()=>[]);return L.flatMap((l,i)=>l.map(async(x,j)=>{const b=await new Promise((ok,no)=>dc.decodeAudioData(Uint8Array.from(atob(x),c=>c.charCodeAt()).buffer,ok,no));res[k][i][j]={b,o:onset(b)}}))}));
  delete window.DRUMS;SMP=res}
 {const e=document.createElement('script'),bad=()=>msg('Die Schlagzeug-Aufnahmen konnten nicht geladen werden. Es laufen einfache Ersatzklänge.');e.src='drums.js';e.onload=()=>decode().catch(bad);e.onerror=bad;document.head.append(e)}
 const click=(t,a)=>{if(mode!='spot')tone(t,a?1700:1150,a?1600:1100,.3,.05,'square')};
@@ -246,11 +258,18 @@ function follow(force){ // Anker an die Position der Audiodatei koppeln
  const t=ctx.currentTime-(au.currentTime-off)/au.playbackRate;
  if(force||Math.abs(t-timeOf(0))>.03){anc={t,b:0};requeue()}}
 // Bildschirm beim Spielen anlassen (falls das Gerät es kann)
-let lock=null;const awake=async()=>{try{if(!lock){const l=await navigator.wakeLock?.request('screen');if(!l)return;if(!on)return l.release();lock=l;l.onrelease=()=>{if(lock===l)lock=null}}}catch{}};
-const asleep=()=>{lock?.release().catch(()=>{});lock=null};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){awake();ctx?.resume()}});
+let lock=null;const awake=async()=>{try{if(!lock){if(!navigator.wakeLock)return;const l=await navigator.wakeLock.request('screen');if(!on)return l.release();lock=l;l.onrelease=()=>{if(lock===l)lock=null}}}catch{}};
+const asleep=()=>{if(lock)lock.release().catch(()=>{});lock=null};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){awake();if(ctx)ctx.resume()}});
 // iPad: Ton auch bei Stummschaltung; bei Spotify nicht dazwischenfunken
 const session=()=>{try{if(navigator.audioSession)navigator.audioSession.type=mode=='spot'?'ambient':'playback'}catch{}};
+// iOS ohne audioSession: ein stiller <audio>-Loop hält den Ton trotz Stummschalter an
+let quiet=null;function unmute(){if(navigator.audioSession||!/iPad|iPhone|iPod/.test(navigator.userAgent)||mode=='spot')return;
+ if(!quiet){const n=8000,d=new DataView(new ArrayBuffer(44+n)),t=(o,x)=>[...x].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt()));t(0,'RIFF');d.setUint32(4,36+n,true);t(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);t(36,'data');d.setUint32(40,n,true);for(let i=0;i<n;i++)d.setUint8(44+i,128);
+  quiet=document.createElement('audio');quiet.loop=true;quiet.src=URL.createObjectURL(new Blob([d.buffer],{type:'audio/wav'}))}
+ const p=quiet.play();if(p)p.catch(()=>{})}
+for(const n of['touchend','click'])document.addEventListener(n,()=>{if(ctx&&ctx.state!='running')ctx.resume()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&quiet)quiet.pause()});
 function run(){on=true;awake();$('kplay').textContent='Stopp';$('play').textContent=mode=='midi'?'Pause':'Stopp'}
 function halt(){if(on&&mode=='midi')mp=Math.max(0,mposAt(ctx.currentTime));if(on)flush();on=false;kbeat(null);asleep();$('kplay').textContent='Start';$('play').textContent=mode=='free'||mode=='midi'?'Start':'Song starten';count('–');mark(-1)}
 function tick(){
@@ -300,7 +319,7 @@ function upcoming(){const notes=[],beats=[],run=on&&ctx,add=(row,v,dt)=>{if(!act
  }else{const q=spb();L=Math.min(4,Math.max(1.8,q*4));const b=run?beatAt(vnow()):0,d=pat.div;
   for(let n=Math.ceil((b-.5/q)*d);n/d<b+L/q;n++){const dt=(n/d-b)*q;if(n%d==0)beats.push({dt,bar:n%(4*d)==0});if(n>=0)for(const[row]of ROWS){const v=pat.g[row][n%pat.len];if(v)add(row,v,dt)}}}
  return{notes:notes.sort((a,b)=>b.dt-a.dt||(b.k=='kk')-(a.k=='kk')),beats,L}}
-function lanesUsed(){const has=k=>mode=='midi'?!!M?.by[k].length:ROWS.some(x=>x[2]==k&&pat.g[x[0]].some(Boolean)),u=new Set(LANES.filter(has));for(const k of['hh','sn','t1','ft'])if(u.size<4)u.add(k);return LANES.filter(k=>u.has(k))}
+function lanesUsed(){const has=k=>mode=='midi'?!!M&&M.by[k].length>0:ROWS.some(x=>x[2]==k&&pat.g[x[0]].some(Boolean)),u=new Set(LANES.filter(has));for(const k of['hh','sn','t1','ft'])if(u.size<4)u.add(k);return LANES.filter(k=>u.has(k))}
 function drawStage(){stage=document.createElement('canvas');stage.width=RC.width;stage.height=RC.height;const c=stage.getContext('2d');c.scale(RC.width/900,RC.width/900);
  let g=c.createLinearGradient(0,0,0,560);g.addColorStop(0,'#1d1011');g.addColorStop(.5,'#2a0f0d');g.addColorStop(1,'#0b0b0c');c.fillStyle=g;c.fillRect(0,0,900,560);
  for(const x of[-30,95,690,815]){c.fillStyle='#0d0d0f';c.strokeStyle='#34343a';c.lineWidth=3;c.fillRect(x,110,118,330);c.strokeRect(x,110,118,330);for(const y of[180,275,370])for(const o of[32,86]){c.beginPath();c.arc(x+o,y,23,0,7);c.fillStyle='#19191c';c.fill();c.stroke()}c.fillStyle='#ff3b1f';c.beginPath();c.arc(x+102,126,4,0,7);c.fill()}
@@ -308,7 +327,7 @@ function drawStage(){stage=document.createElement('canvas');stage.width=RC.width
 const oval=(x,y,a,b,f,st,w)=>{X.beginPath();X.ellipse(x,y,Math.max(.1,a),Math.max(.1,b),0,0,7);if(f){X.fillStyle=f;X.fill()}if(st){X.strokeStyle=st;X.lineWidth=w;X.stroke()}};
 function flames(x,y,w,o,c,t){X.save();X.globalCompositeOperation='lighter';for(let i=0;i<5;i++){const u=(i-2)/2.4,h=w*(1.9-Math.abs(u))*o*(.85+.15*Math.sin(t*31+i*2)),a=w*.3,px=x+u*w*.75;const g=X.createLinearGradient(0,y,0,y-h-1);g.addColorStop(0,'#fff3c4');g.addColorStop(.35,c);g.addColorStop(1,'rgba(255,60,0,0)');X.globalAlpha=Math.min(1,o*1.1);X.fillStyle=g;X.beginPath();X.moveTo(px-a,y);X.quadraticCurveTo(px-a*.9,y-h*.5,px+u*9,y-h);X.quadraticCurveTo(px+a*.9,y-h*.5,px+a,y);X.fill()}X.restore()}
 function road(wall){const tapped=Object.values(pads).some(p=>wall-p.at<.8);if(!on&&!tapped&&idle++%12)return; // im Stillstand sparsam zeichnen
- const w=Math.round(RC.clientWidth*Math.min(2,devicePixelRatio||1));if(!w)return;const h=Math.round(w*560/900);if(RC.width!=w||RC.height!=h||!stage){RC.width=w;RC.height=h;drawStage()}
+ const cw=RC.clientWidth,w=Math.round(cw*Math.min(OLD?1:2,devicePixelRatio||1));if(!w)return;const h=Math.round(w*560/900);if(RC.width!=w||RC.height!=h||!stage){RC.width=w;RC.height=h;drawStage()}
  X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.drawImage(stage,0,0);X.scale(w/900,w/900);
  const{notes,beats,L}=upcoming(),ln=lanesUsed(),lw=2*HW/ln.length,cx=(i,q)=>450+(-HW+lw*(i+.5))*q,far=proj(1),near=proj(-.085),glow={},big=RC.clientWidth<500;
  for(const k in pads)glow[k]=Math.exp(-(wall-pads[k].at)/.16);
@@ -329,7 +348,7 @@ function road(wall){const tapped=Object.values(pads).some(p=>wall-p.at<.8);if(!o
   if('hh cr rd'.includes(n.k)){oval(x,y+3*q,a,b,'#2c1c04');oval(x,y-3*q,a,b,n.row=='oh'?'#17171b':'#e3b34a',c,8*q);if(n.row=='oh')oval(x,y-3*q,a*.5,b*.5,null,c,5*q);else oval(x,y-6*q,a*.28,b*.34,'#fff3bd')}
   else{const t=15*q;oval(x,y+2*q,a,b,'#0a0a0b');X.fillStyle=c;X.globalAlpha*=.6;X.fillRect(x-a,y-t,2*a,t);oval(x,y,a,b,c);X.globalAlpha/=.6;oval(x,y-t,a,b,c,'#fff',2.5*q);oval(x,y-t,a*.6,b*.6,'rgba(255,255,255,.55)')}}
  X.globalAlpha=1;if(!calm.matches){if(kk>.05)for(const sd of[-1,1])flames(450+sd*(HW+11),HY,34,kk,'#ff5a1f',wall);ln.forEach((k,i)=>{if(glow[k]>.05)flames(cx(i,1),HY+4,Math.min(48,lw*.34),glow[k],col[k],wall)})}}
-RC.addEventListener('pointerdown',e=>{const b=RC.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*900,y=(e.clientY-b.top)/b.height*560,ln=lanesUsed(),q=Math.max(.3,(y-VY)/(HY-VY)),i=Math.floor(((x-450)/q+HW)/(2*HW)*ln.length);pads[y>HY+68||!ln[i]?'kk':ln[i]].hit()});
+tapOn(RC,e=>{const b=RC.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*900,y=(e.clientY-b.top)/b.height*560,ln=lanesUsed(),q=Math.max(.3,(y-VY)/(HY-VY)),i=Math.floor(((x-450)/q+HW)/(2*HW)*ln.length);pads[y>HY+68||!ln[i]?'kk':ln[i]].hit()});
 
 /* ---------- Tempo ---------- */
 function setBpm(v,keep){v=Math.min(240,Math.max(40,Math.round(v*10)/10||bpm));
@@ -337,12 +356,12 @@ function setBpm(v,keep){v=Math.min(240,Math.max(40,Math.round(v*10)/10||bpm));
  bpm=v;$('bpm').value=v;$('bpmN').value=v;save('bpm',v);if(on&&!keep){mode=='file'?follow(true):requeue()}remember()}
 $('bpm').oninput=e=>setBpm(+e.target.value);$('bpmN').onchange=e=>setBpm(+e.target.value);
 $('bm').onclick=()=>setBpm(bpm-1);$('bp').onclick=()=>setBpm(bpm+1);
-let taps=[];$('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-taps.at(-1)>2000)taps=[];taps.push(t);taps=taps.slice(-12);
+let taps=[];$('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];taps.push(t);taps=taps.slice(-12);
  if(taps.length>3){const r=mode=='file'?au.playbackRate:1;setBpm(6e4*(taps.length-1)/(t-taps[0])/r);msg(bpm+' BPM erkannt. Weitertippen macht es genauer.')}else msg('Im Takt weitertippen …')};
 
 /* ---------- Song-Gedächtnis ---------- */
 function remember(){if(!song)return;const m=load('songs',{});m[song]={bpm,off:mode=='file'?off:null,pat};save('songs',m)}
-function recall(id){song=null;off=null;const m=load('songs',{})[id];if(m){setBpm(m.bpm);off=m.off??null;usePat(m.pat)}song=id;return!!m}
+function recall(id){song=null;off=null;const m=load('songs',{})[id];if(m){setBpm(m.bpm);off=or(m.off,null);usePat(m.pat)}song=id;return!!m}
 
 /* ---------- Transport ---------- */
 $('play').onclick=async()=>{await audio();
@@ -415,8 +434,8 @@ function parseMidi(u){
    else if(c==240||c==247)q+=vl();
    else{st=c;const h=c>>4,ch=c&15,a=u[q++],b=h==12||h==13?0:u[q++];
     if(h==12)prog[ch]=a;
-    else if(h==9&&b){const n={k:t,e:t+dv/4,ch,n:a,v:b,p:prog[ch]||0,ti};(open[ch*128+a]??=[]).push(n);notes.push(n)}
-    else if(h==8||h==9){const n=open[ch*128+a]?.shift();if(n)n.e=Math.max(t,n.k+1)}}}
+    else if(h==9&&b){const n={k:t,e:t+dv/4,ch,n:a,v:b,p:prog[ch]||0,ti};(open[ch*128+a]=open[ch*128+a]||[]).push(n);notes.push(n)}
+    else if(h==8||h==9){const n=(open[ch*128+a]||[]).shift();if(n)n.e=Math.max(t,n.k+1)}}}
   last=Math.max(last,t);ti++}
  if(!notes.length)throw Error('In dieser MIDI-Datei stehen keine Noten.');
  last=notes.reduce((m,n)=>Math.max(m,n.e),0);
@@ -447,7 +466,8 @@ function barView(i){ // Takt für das Raster auf 16tel oder Triolen runden
 /* ---------- MIDI: Wiedergabe ---------- */
 let mi=0,wrap=false,cin={at:0},shown=-1;
 const mposAt=t=>anc.p+(t-anc.t)*mr,mtime=p=>anc.t+(p-anc.p)/mr,barAt=p=>Math.max(0,find(M.bars,p+.002)-1);
-const loopR=()=>{if(!$('mloop').checked||!M)return null;const n=M.bars.length,c=x=>Math.min(n,Math.max(1,Math.round(+x)||1)),a=c($('ma').value),b=Math.max(a,c($('mb').value));return{a:M.bars[a-1].t,b:M.bars[b]?.t??M.end}};
+const barStart=i=>M.bars[i]?M.bars[i].t:M.end;
+const loopR=()=>{if(!$('mloop').checked||!M)return null;const n=M.bars.length,c=x=>Math.min(n,Math.max(1,Math.round(+x)||1)),a=c($('ma').value),b=Math.max(a,c($('mb').value));return{a:M.bars[a-1].t,b:barStart(b)}};
 const mvis=()=>{const p=mposAt(vnow()),l=wrap&&loopR();return l&&p<l.a?p+l.b-l.a:p};
 function note(e,t){const f=440*2**((e.n-69)/12),d=Math.max(.06,Math.min(e.d/mr,8)),bass=e.p>=32&&e.p<40,o=ctx.createOscillator(),g=ctx.createGain(),v=e.v/127*(bass?.2:.09);
  o.type=bass||e.p<24?'triangle':e.p>=40&&e.p<56||e.p>=88?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.linearRampToValueAtTime(v*.5,t+d);g.gain.linearRampToValueAtTime(0,t+d+.06);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.08)}
@@ -463,9 +483,9 @@ function mstart(count){flush();const l=loopR();if(l&&(mp<l.a-.01||mp>=l.b-.01))m
 function mplay(){if(!M)return msg('Bitte zuerst eine MIDI-Datei laden.');if(on)return halt();msg('');mstart(true)}
 function mshow(p){if(!M)return;const i=barAt(p),b=M.bars[i];if(i!=shown){shown=i;view=barView(i)||view;drawGrid();$('mpos').value=i+1;$('mbar').textContent=`Takt ${i+1}/${M.bars.length}, ${Math.round(b.bpm*mr)} BPM`}return b}
 function mdraw(p){const pre=p<cin.at-.001;if(pre){const c=Math.floor((p-cin.at)/cin.d+cin.n+1e-3)+1;count(c<1?'–':c);mshow(cin.at);mark(-1);return}
- const b=mshow(p);kbeat(shown);count(Math.min(b.n,Math.floor((p-b.t)/b.bd+1e-3)+1));const nx=M.bars[shown+1]?.t??M.end;mark(view?Math.min(view.len-1,Math.floor((p-b.t)/(nx-b.t)*view.len+1e-3)):-1)}
+ const b=mshow(p);kbeat(shown);count(Math.min(b.n,Math.floor((p-b.t)/b.bd+1e-3)+1));const nx=barStart(shown+1);mark(view?Math.min(view.len-1,Math.floor((p-b.t)/(nx-b.t)*view.len+1e-3)):-1)}
 const mseek=p=>{const was=on;halt();mp=p;mshow(p);if(was)mstart(false)};
-$('m0').onclick=()=>{if(M)mseek(loopR()?.a??0)};$('mpos').oninput=e=>{if(M)mseek(M.bars[e.target.value-1].t)};
+$('m0').onclick=()=>{if(M)mseek((loopR()||{a:0}).a)};$('mpos').oninput=e=>{if(M)mseek(M.bars[e.target.value-1].t)};
 $('mrate').oninput=e=>{if(on){const t=ctx.currentTime;anc={t,p:mposAt(t)};mr=e.target.value/100}else mr=e.target.value/100;$('mrateO').textContent=e.target.value+' %';shown=-1;if(M)mshow(on?mposAt(ctx.currentTime):mp)};
 for(const i of['mloop','ma','mb'])$(i).onchange=()=>{const l=loopR();if(on&&l){const p=mposAt(ctx.currentTime);if(p<l.a||p>=l.b)mseek(l.a)}else if(l)mseek(l.a)};
 $('take').onclick=()=>{if(!view)return msg('Bitte zuerst eine MIDI-Datei laden.');if(view.len%(4*view.div))return msg('Das geht nur bei Takten im 4/4-Takt.');const v=clone(view),b=Math.round(v.bpm*mr);delete v.err;v.name=`${mname} ${v.name}`.slice(0,60);setMode('free');setBpm(b);undo=[];usePat(v);msg('Takt übernommen. Du kannst ihn jetzt ändern und speichern.')};
@@ -475,7 +495,7 @@ let mids=load('mids',[]),mname='';
 function drawMids(){$('mids').innerHTML=mids.length?mids.map((n,i)=>`<li style="display:flex;gap:8px"><button data-o="${i}" aria-pressed="${n==mname}" style="flex:1;text-align:left;overflow-wrap:anywhere">${esc(n)}</button><button data-x="${i}" aria-label="${esc(n)} entfernen">Entfernen</button></li>`).join(''):'<li class="soft">Noch keine Songs geladen.</li>'}
 function useMidi(u,name){const m=parseMidi(u);halt();M=m;mname=name;mp=0;shown=-1;$('mpos').max=$('ma').max=$('mb').max=m.bars.length;$('mloop').checked=false;$('ma').value=1;$('mb').value=Math.min(4,m.bars.length);mshow(0);save('mid1',name);drawMids();
  msg(m.hits?`${name}: ${m.bars.length} Takte, ${m.hits} Schlagzeugschläge.`:`${name} enthält kein Schlagzeug. Probiere eine andere Version des Songs.`)}
-async function importMidi(files){if(kid){halt();kid=false;save('kid',false);useStep(0);kdraw()}setMode('midi');for(const f of files)try{const u=new Uint8Array(await f.arrayBuffer()),name=f.name.replace(/\.\w+$/,'').replace(/_/g,' ');useMidi(u,name);
+async function importMidi(files){if(kid){halt();kid=false;save('kid',false);useStep(0);kdraw()}setMode('midi');for(const f of files)try{const u=new Uint8Array(await readFile(f)),name=f.name.replace(/\.\w+$/,'').replace(/_/g,' ');useMidi(u,name);
  let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode(...u.subarray(i,i+8192));
  try{localStorage.setItem('drum.mid:'+name,JSON.stringify(btoa(b)));mids=[...mids.filter(n=>n!=name),name];save('mids',mids)}catch{msg($('msg').textContent+' Der Speicher ist voll, der Song bleibt nur bis zum Neuladen.')}
  drawMids()}catch(e){msg(f.name+': '+(e.message||'Die Datei konnte nicht gelesen werden.'))}}
@@ -500,8 +520,9 @@ function hits(p){return k=>p?p.g[k].some(Boolean):!!M&&M.drums.some(e=>e.k==k)}
 function makeSteps(p){const has=hits(p),u=GROUPS.filter(g=>g[1].some(has)),rows=[];
  const l=u.map(([id,ks],i)=>{rows.push(...ks);const n={kk:'Bassdrum',sn:'Snare',hh:has('rd')?has('hh')||has('oh')?'Becken':'Ride':'Hi-Hat'}[id];
   return i==u.length-1?{id:'all',n:'Alles',act:null}:{id,n:i?'+ '+n:'Nur '+n,act:new Set(rows)}});return l.length?l:[{id:'all',n:'Alles',act:null}]}
-const got=x=>{const e=stars[kkey(x)];return e?.d||[]};
-function useStep(i){kstep=i;act=kid?steps[i]?.act||null:null;bars8=0;$('kask').hidden=true;$('kspeed').hidden=false;
+const got=x=>(stars[kkey(x)]||{}).d||[];
+const starOf=k=>stars[k]=stars[k]||{d:[]};
+function useStep(i){kstep=i;act=kid&&steps[i]?steps[i].act:null;bars8=0;$('kask').hidden=true;$('kspeed').hidden=false;
  for(const[k]of PADS)document.querySelector(`.pad[data-k=${k}]`).classList.toggle('off',!!act&&!act.has(k))}
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function drawWeek(){const t=new Date(),wd=(t.getDay()+6)%7;let n=0;
@@ -513,24 +534,24 @@ function kbeat(id){if(!kid||id===lastBar)return;const now=performance.now();
   if(++bars8>=(mode=='midi'?16:8))kdone()}
  lastBar=id;barT=now}
 const kend=()=>{if(kid&&(bars8>=4||bars8>=M.bars.length-1))kdone()};
-function kdone(){bars8=0;const st=steps[kstep],k=kkey(ksel),e=stars[k]||={d:[]},neu=!e.d.includes(st.id);e.t=steps.length;if(neu)e.d.push(st.id);save('stars',stars);kdraw();
+function kdone(){bars8=0;const st=steps[kstep],k=kkey(ksel),e=starOf(k),neu=!e.d.includes(st.id);e.t=steps.length;if(neu)e.d.push(st.id);save('stars',stars);kdraw();
  const nx=kstep<steps.length-1,fast=kv<100;
  $('kask').innerHTML=`<span>${neu?star(1)+' Stern geschafft! ':''}${fast||nx?'Klappt es gut?':'Super geübt!'}</span>`+(nx?'<button data-a="next">Nächster Schritt</button>':'')+(fast?'<button data-a="fast">Etwas schneller</button>':'')+'<button data-a="same">Noch mal so</button>';
  $('kask').hidden=false;$('kspeed').hidden=true}
 $('kask').onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a=='next')useStep(kstep+1);if(a=='fast'){kv=Math.min(100,kv+10);save('kv',kv);kspeed()}
  bars8=0;$('kask').hidden=true;$('kspeed').hidden=false;kdraw();msg(a=='fast'?`Tempo jetzt ${kv} %.`:'')};
-$('ksteps').onclick=e=>{const i=e.target.closest('button')?.dataset.t;if(i!==undefined){useStep(+i);kdraw();msg('')}};
+$('ksteps').onclick=e=>{const b=e.target.closest('button'),i=b&&b.dataset.t;if(i){useStep(+i);kdraw();msg('')}};
 function kdraw(){$('kid').textContent=kid?'Für Eltern: alle Funktionen':'Zur Kinderansicht';document.body.classList.toggle('kid',kid);
  const d=got(ksel);
- $('ksongs').innerHTML=ksongs().map((x,i)=>{const p=x.g&&all().find(q=>q.name==x.g),t=p?makeSteps(p).length:stars[kkey(x)]?.t||0,n=Math.min(t,got(x).length);
+ $('ksongs').innerHTML=ksongs().map((x,i)=>{const p=x.g&&all().find(q=>q.name==x.g),t=p?makeSteps(p).length:(stars[kkey(x)]||{}).t||0,n=Math.min(t,got(x).length);
   return `<button data-s="${i}" aria-pressed="${x.m===ksel.m&&x.g===ksel.g}">${esc(x.m||x.g)}${t?`<i role="img" aria-label="${n} von ${t} Sternen">${Array.from({length:t},(_,j)=>star(j<n)).join('')}</i>`:''}</button>`}).join('');
  $('ksteps').innerHTML=steps.map((x,i)=>`<button data-t="${i}" aria-pressed="${i==kstep}">${esc(x.n)} ${d.includes(x.id)?star(1):''}</button>`).join('');$('ksteps').hidden=steps.length<2;
- $('kspeed').innerHTML=SPEED.map(([n,v],i)=>`<button data-v="${v}" aria-pressed="${kv>=v&&kv<(SPEED[i+1]?.[1]??999)}">${n}</button>`).join('');
+ $('kspeed').innerHTML=SPEED.map(([n,v],i)=>`<button data-v="${v}" aria-pressed="${kv>=v&&kv<(SPEED[i+1]||[0,999])[1]}">${n}</button>`).join('');
  $('kdrum').textContent=set.snd?'Trommeln: an':'Trommeln: aus';$('kclick').textContent=set.metro?'Klick: an':'Klick: aus';$('kdrum').setAttribute('aria-pressed',set.snd);$('kclick').setAttribute('aria-pressed',set.metro);$('kfirst').hidden=mode!='midi';drawWeek()}
 function kspeed(){if(mode=='midi'){$('mrate').value=kv;$('mrate').oninput({target:$('mrate')})}else setBpm((all().find(p=>p.name==ksel.g)||pat).bpm*kv/100)}
 function kpick(x){halt();if(x.m&&!mids.includes(x.m)||x.g&&!all().some(p=>p.name==x.g))x={g:BASE[0].name};ksel=x;save('ksel',x);
  if(x.m){setMode('midi');openMid(x.m)}else{setMode('free');undo=[];usePat(all().find(p=>p.name==x.g))}
- steps=makeSteps(x.m?null:pat);const e=stars[kkey(x)]||={d:[]};e.t=steps.length;const f=steps.findIndex(q=>!e.d.includes(q.id));useStep(f<0?steps.length-1:f);kspeed();kdraw();msg('')}
+ steps=makeSteps(x.m?null:pat);const e=starOf(kkey(x));e.t=steps.length;const f=steps.findIndex(q=>!e.d.includes(q.id));useStep(f<0?steps.length-1:f);kspeed();kdraw();msg('')}
 $('ksongs').onclick=e=>{const i=e.target.dataset.s;if(i)kpick(ksongs()[i])};
 $('kspeed').onclick=e=>{const v=+e.target.dataset.v;if(v){kv=v;save('kv',v);kspeed();kdraw()}};
 $('kplay').onclick=()=>$('play').click();$('kfirst').onclick=()=>$('m0').click();
@@ -545,11 +566,11 @@ let tok=load('tok',null),playing=false,track=null,started=false,nextUrl=null,sdk
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function token(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:load('cid',''),...body})});
  if(!r.ok){if(r.status==400){tok=null;drop('tok')}throw Error('Spotify-Anmeldung fehlgeschlagen. Bitte neu verbinden.')}
- const j=await r.json();tok={a:j.access_token,r:j.refresh_token||tok?.r,x:Date.now()+(j.expires_in-60)*1e3};save('tok',tok)}
-async function access(){if(!tok)throw Error('Bitte mit Spotify verbinden.');if(Date.now()>tok.x)await(refreshing??=token({grant_type:'refresh_token',refresh_token:tok.r}).finally(()=>refreshing=null));return tok.a}
+ const j=await r.json();tok={a:j.access_token,r:j.refresh_token||tok&&tok.r,x:Date.now()+(j.expires_in-60)*1e3};save('tok',tok)}
+async function access(){if(!tok)throw Error('Bitte mit Spotify verbinden.');if(Date.now()>tok.x)await(refreshing=refreshing||token({grant_type:'refresh_token',refresh_token:tok.r}).finally(()=>refreshing=null));return tok.a}
 async function api(path,method='GET',body){const r=await fetch(path.startsWith('https://api.spotify.com/')?path:'https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+await access(),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
  if(r.ok){const t=await r.text();try{return t?JSON.parse(t):null}catch{return null}}
- let d='';try{d=(await r.json()).error?.message||''}catch{}
+ let d='';try{d=(await r.json()).error.message||''}catch{}
  throw Error({401:'Anmeldung abgelaufen. Bitte neu verbinden.',403:'Spotify lehnt ab. Ist Premium aktiv und dein Konto im Dashboard freigeschaltet?',404:'Kein aktives Gerät gefunden. Öffne Spotify und lade die Geräte neu.',429:'Zu viele Anfragen. Bitte kurz warten.'}[r.status]||'Spotify-Fehler '+r.status+' '+d)}
 const guard=f=>async(...a)=>{try{return await f(...a)}catch(e){msg(e instanceof TypeError?'Keine Verbindung zu Spotify.':e.message);if(!tok&&mode=='spot')spotView()}};
 function spotView(){$('s-no').hidden=can;$('s-setup').hidden=!can||!!tok;$('s-app').hidden=!can||!tok;$('ruri').textContent=redirect;$('cid').value=load('cid','')}
@@ -562,11 +583,11 @@ function sdk(){window.onSpotifyWebPlaybackSDKReady=()=>{const p=new Spotify.Play
  p.addListener('ready',guard(async({device_id})=>{sdkId=device_id;await devices()}));for(const t of['initialization_error','authentication_error','account_error'])p.addListener(t,()=>msg('Wiedergabe in diesem Browser geht nicht. Wähle ein anderes Spotify-Gerät.'));
  $('songs').addEventListener('click',()=>p.activateElement(),{once:true});p.connect()};
  const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';document.head.append(s)}
-async function devices(){const old=$('dev').value,d=(await api('/me/player/devices'))?.devices.filter(x=>x.id&&!x.is_restricted)||[];if(sdkId&&!d.some(x=>x.id==sdkId))d.push({id:sdkId});
- $('dev').replaceChildren(...d.map(x=>new Option(x.id==sdkId?'Dieser Browser':x.name,x.id)));if(!d.length)$('dev').append(new Option('Kein Gerät gefunden',''));
- $('dev').value=d.some(x=>x.id==old)?old:sdkId||d.find(x=>x.is_active)?.id||d[0]?.id||''}
+async function devices(){const old=$('dev').value,d=((await api('/me/player/devices'))||{devices:[]}).devices.filter(x=>x.id&&!x.is_restricted);if(sdkId&&!d.some(x=>x.id==sdkId))d.push({id:sdkId});
+ $('dev').innerHTML='';$('dev').append(...d.map(x=>new Option(x.id==sdkId?'Dieser Browser':x.name,x.id)));if(!d.length)$('dev').append(new Option('Kein Gerät gefunden',''));
+ $('dev').value=d.some(x=>x.id==old)?old:sdkId||(d.find(x=>x.is_active)||d[0]||{id:''}).id}
 $('devR').onclick=guard(devices);
-function show(items,add){if(!add)$('songs').replaceChildren();for(const t of items){if(!t?.uri)continue;const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span'),m=document.createElement('small'),im=t.album?.images?.at(-1)?.url;
+function show(items,add){if(!add)$('songs').innerHTML='';for(const t of items){if(!t||!t.uri)continue;const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span'),m=document.createElement('small'),ims=t.album&&t.album.images||[],im=ims.length&&ims[ims.length-1].url;
  if(im){const i=new Image();i.src=im;i.alt='';b.append(i)}s.append(t.name);m.textContent=(t.artists||[]).map(a=>a.name).join(', ');s.append(m);b.append(s);b.onclick=()=>start(t);li.append(b);$('songs').append(li)}
  if(!$('songs').children.length)$('songs').textContent='Keine Songs gefunden.'}
 const favs=guard(async u=>{const j=await api(typeof u=='string'?u:'/me/tracks?limit=50');show(j.items.map(i=>i.track),typeof u=='string');nextUrl=j.next;$('more').hidden=!nextUrl});
@@ -574,7 +595,7 @@ $('fav').onclick=()=>favs();$('more').onclick=()=>favs(nextUrl);
 $('sf').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q)guard(async()=>{const j=await api('/search?'+new URLSearchParams({type:'track',limit:10,q}));show(j.tracks.items);$('more').hidden=true})()};
 const devQ=()=>$('dev').value?'?device_id='+encodeURIComponent($('dev').value):'';
 const start=guard(async t=>{await audio();halt();await api('/me/player/play'+devQ(),'PUT',{uris:[t.uri]});track=t;setPlaying(true);const known=recall(t.uri);
- const a=document.createElement('a');a.href='https://open.spotify.com/track/'+encodeURIComponent(t.id);a.textContent=t.name+' auf Spotify öffnen';$('link').replaceChildren(a);
+ const a=document.createElement('a');a.href='https://open.spotify.com/track/'+encodeURIComponent(t.id);a.textContent=t.name+' auf Spotify öffnen';$('link').innerHTML='';$('link').append(a);
  msg('Es läuft: '+t.name+'. '+(known?bpm+' BPM sind gemerkt. Drücke „Hier ist die Eins“.':'Tippe jetzt das Tempo mit.'))});
 function setPlaying(v){playing=v;clearInterval(poll);$('play').textContent=v?'Pause':'Song starten';if(v)poll=setInterval(async()=>{try{const s=await api('/me/player');if(playing&&(!s||!s.is_playing)){setPlaying(false);halt()}}catch{}},5000)}
 const spotPause=guard(async()=>{setPlaying(false);halt();await api('/me/player/pause'+devQ(),'PUT')});
@@ -587,6 +608,7 @@ if(can&&(back.has('code')||back.has('error'))){const p=load('pkce',null);drop('p
 setLook(look);setBpm(bpm);drawList();drawGrid();if(back.has('state')){kid=false;save('kid',false)}if(kid)kpick(ksel);else kdraw();requestAnimationFrame(frame);
 // Offline nutzbar, sobald die App auf einer eigenen Webadresse liegt
 if(can&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(can)navigator.storage?.persist?.().catch(()=>{});
+if(can&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+window.appOK=true;
 }
 </script></body></html>

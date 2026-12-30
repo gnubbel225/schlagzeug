@@ -23,6 +23,9 @@ Runde Noten in Gold sind Becken, ein hohler Ring ist die offene Hi-Hat.
 
 Nach dem ersten Start läuft die App auch ohne Internet (außer Spotify).
 
+Der Code ist so geschrieben, dass er auch auf iOS 12 laufen soll (z. B. iPad Air 1): kein `?.`, `??`, `.at()`
+oder `replaceChildren`, keine Abhängigkeit von Pointer-Ereignissen oder `flex-gap`.
+
 ## Lernen in der Kinderansicht
 
 - **Lernschritte:** Bassdrum, dann Snare, dann Hi-Hat, dann alles. Die App beginnt beim ersten Schritt ohne Stern.
