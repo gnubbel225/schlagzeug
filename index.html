@@ -141,10 +141,10 @@ ol{padding-left:22px;max-width:70ch}li{margin-bottom:6px}code{background:var(--d
 </main>
 <script>
 // Bewusst altes JavaScript: meldet, wenn der Browser die App nicht starten kann
-window.onerror=function(m,u,l){if(window.appOK)return;var d=document.createElement('p');d.style.cssText='position:fixed;left:0;right:0;bottom:0;margin:0;padding:16px;max-width:none;background:#ff7a1f;color:#000;z-index:9';d.textContent='Die App konnte nicht starten. Bitte diesen Text weitergeben: '+m+' (Zeile '+l+')';document.body.appendChild(d)};
+var fehler=0;window.onerror=function(m,u,l,c){if(window.appOK||fehler++)return;var d=document.createElement('p');d.style.cssText='position:fixed;left:0;right:0;bottom:0;margin:0;padding:16px;max-width:none;background:#ff7a1f;color:#000;z-index:9';d.textContent='Die App konnte nicht starten. Bitte diesen Text weitergeben: '+m+' (Zeile '+l+', Stelle '+c+')';document.body.appendChild(d)};
 </script>
 <script>
-{
+(function(){'use strict'; // eigene Funktion statt Block: Safari 12 findet sonst Variablen nicht
 const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
 const or=(v,d)=>v===null||v===undefined?d:v;
 const load=(k,d)=>{try{return or(JSON.parse(localStorage.getItem('drum.'+k)),d)}catch{return d}};
@@ -610,5 +610,5 @@ setLook(look);setBpm(bpm);drawList();drawGrid();if(back.has('state')){kid=false;
 if(can&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(can&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 window.appOK=true;
-}
+})();
 </script></body></html>
